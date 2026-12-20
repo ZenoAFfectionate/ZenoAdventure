@@ -188,3 +188,21 @@ class TestTargetTimeHeadroom:
             f"Level {level_idx + 1}: AI needed {result.elapsed:.1f}s "
             f"> target {target}s — target time is too tight"
         )
+
+
+def test_simulate_playthrough_is_deterministic_for_same_seed(tmp_path):
+    first_game = _game(tmp_path, "seed_a.json")
+    first = simulate_playthrough(
+        first_game, level_index=2, character="beige", max_frames=8000, seed=7
+    )
+    second_game = _game(tmp_path, "seed_b.json")
+    second = simulate_playthrough(
+        second_game, level_index=2, character="beige", max_frames=8000, seed=7
+    )
+
+    assert first.reached == second.reached
+    assert first.frames == second.frames
+    assert first.final_x == pytest.approx(second.final_x)
+    assert first.deaths == second.deaths
+    assert first.damage_taken == second.damage_taken
+    assert first.elapsed == pytest.approx(second.elapsed)

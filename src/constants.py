@@ -21,6 +21,24 @@ SCREEN_HEIGHT = 640          # 10 tiles visible
 FPS = 60
 TITLE = "Zeno's Adventure"
 
+# Fixed-timestep simulation: logic always advances at 60 Hz regardless of
+# render rate, with a bounded number of catch-up updates per rendered frame.
+FIXED_DT = 1.0 / FPS
+MAX_FIXED_STEPS = 5
+
+# Rebindable action names stored in settings.keybinds (action -> key code).
+KEYBIND_ACTIONS = (
+    "left",
+    "right",
+    "up",
+    "down",
+    "jump",
+    "dash",
+    "slow",
+    "pause",
+    "mute",
+)
+
 # ---------------------------------------------------------------------------
 # Physics  (units: pixels / frame at 60 FPS)
 # Tuned for responsive, satisfying platforming feel.
@@ -109,7 +127,7 @@ CHARACTER_SKILLS = {
     "green": {
         "skill": SKILL_DASH,
         "name": "Dash Strike",
-        "desc": "X: Dash through enemies",
+        "desc": "X: Dash; kills chain & recharge",
         "key": "X",
         "cooldown": 720,       # 12 seconds at 60 FPS
         "duration": 15,        # 0.25 seconds active
@@ -121,7 +139,7 @@ CHARACTER_SKILLS = {
     "pink": {
         "skill": SKILL_DOUBLE_JUMP,
         "name": "Double Jump",
-        "desc": "Jump again in mid-air",
+        "desc": "Double jump; stomps refresh",
         "key": "Space",
         "cooldown": 0,          # no cooldown — resets on landing
         "duration": 0,
@@ -134,7 +152,7 @@ CHARACTER_SKILLS = {
     "purple": {
         "skill": SKILL_SLOW_MO,
         "name": "Time Slow",
-        "desc": "C: Slow enemies for 3s",
+        "desc": "Slow foes; stomps extend time",
         "key": "C",
         "cooldown": 900,       # 15 seconds
         "duration": 180,       # 3 seconds

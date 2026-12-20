@@ -7,6 +7,8 @@ import os
 import shutil
 from copy import deepcopy
 
+from .constants import KEYBIND_ACTIONS
+
 
 SAVE_VERSION = 1
 
@@ -48,9 +50,14 @@ def default_progress() -> dict:
         "achievements": {},
         "settings": {
             "muted": False,
+            "music_enabled": True,
+            "sfx_enabled": True,
+            "music_volume": 1.0,
+            "sfx_volume": 1.0,
             "tutorial_hints": True,
             "screen_shake": True,
             "difficulty": "normal",
+            "keybinds": {},
         },
     }
 
@@ -86,12 +93,36 @@ class ProgressionStore:
                     data["levels"][str(key)] = deepcopy(value)
         settings = raw.get("settings", {})
         if isinstance(settings, dict):
-            for key in ("muted", "tutorial_hints", "screen_shake"):
+            for key in (
+                "muted",
+                "music_enabled",
+                "sfx_enabled",
+                "tutorial_hints",
+                "screen_shake",
+            ):
                 if key in settings:
                     data["settings"][key] = bool(settings[key])
+            for key in ("music_volume", "sfx_volume"):
+                try:
+                    value = float(settings.get(key, 1.0))
+                except (TypeError, ValueError):
+                    value = 1.0
+                data["settings"][key] = round(max(0.0, min(1.0, value)), 3)
             difficulty = str(settings.get("difficulty", "normal")).lower()
             if difficulty in ("easy", "normal", "hard"):
                 data["settings"]["difficulty"] = difficulty
+            raw_binds = settings.get("keybinds", {})
+            if isinstance(raw_binds, dict):
+                binds = {}
+                for action, keycode in raw_binds.items():
+                    if action not in KEYBIND_ACTIONS:
+                        continue
+                    if isinstance(keycode, bool) or not isinstance(keycode, int):
+                        continue
+                    if not (0 <= keycode <= 1024):
+                        continue
+                    binds[action] = keycode
+                data["settings"]["keybinds"] = binds
         achievements = raw.get("achievements", {})
         if isinstance(achievements, dict):
             for ach_id, value in achievements.items():

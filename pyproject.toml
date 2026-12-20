@@ -1,0 +1,18 @@
+[project]
+name = "zenos-adventure"
+version = "1.0.0"
+description = "Zeno's Adventure - a 2D precision platformer built with pygame"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pygame>=2.6,<3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

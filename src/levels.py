@@ -29,10 +29,12 @@ LEVELS = [
     {
         "name": "Green Hills",
         "theme": "grass",
-        "time_limit": 130,
+        "time_limit": 50,
+        # The high route at cols 39-43 sits two tiles above the ground so the
+        # opening tutorial level always has a reachable reward branch.
         "map": _make_level(
             92, 9, [(8, 3), (34, 2), (60, 3)],
-            [(6, 17, 7, "-"), (6, 39, 5, "-"), (6, 66, 6, "~")],
+            [(6, 17, 7, "-"), (7, 39, 5, "-"), (6, 66, 6, "~")],
             [
                 (2, 8, "P"), (6, 8, "o"), (9, 7, "O"), (12, 8, "e"),
                 (15, 8, "j"), (18, 5, "o"), (20, 5, "g"), (22, 5, "o"),
@@ -50,13 +52,17 @@ LEVELS = [
     {
         "name": "Desert Dash",
         "theme": "desert",
-        "time_limit": 145,
+        "time_limit": 55,
         # Conveyor teaching combo (cols 32-43): safe ground -> right belt ->
         # small pit -> left belt (never followed by a pit) -> single spike ->
         # safe zone.  Belts stay weak enough to counter-steer.
+        # A spring at col 46 launches any character onto the high reward
+        # platform (cols 44-50), so its gem and gold coin are never
+        # double-jump-only.  The row-7 bridge (cols 57-61) is a two-tile hop
+        # so its coin arc is actually walkable.
         "map": _make_level(
             100, 9, [(11, 3), (36, 2), (50, 3), (76, 3)],
-            [(6, 15, 6, "-"), (5, 44, 7, "-"), (6, 57, 5, "~"), (4, 80, 8, "-")],
+            [(6, 15, 6, "-"), (5, 44, 7, "-"), (7, 57, 5, "~"), (4, 80, 8, "-")],
             [
                 (2, 8, "P"), (4, 8, "K"), (6, 8, "+"), (7, 6, "q"), (10, 8, "j"),
                 (16, 5, "o"), (18, 5, "O"), (20, 5, "g"), (24, 3, "q"),
@@ -64,6 +70,7 @@ LEVELS = [
                 (32, 9, ">"), (33, 9, ">"), (34, 9, ">"), (35, 9, ">"),
                 (38, 9, "<"), (39, 9, "<"), (40, 9, "<"), (42, 8, "^"),
                 (44, 8, "+"), (45, 4, "b"), (48, 4, "0"), (45, 3, "v"),
+                (46, 8, "j"),
                 (52, 8, "c"),
                 (55, 8, "F"), (56, 8, "c"), (58, 5, "o"), (60, 5, "r"),
                 (64, 3, "v"), (66, 3, "q"), (68, 9, "<"), (69, 9, "<"),
@@ -77,25 +84,32 @@ LEVELS = [
     {
         "name": "Crystal Cave",
         "theme": "cave",
-        "time_limit": 165,
+        "time_limit": 60,
         # Pool teaching curve: a raised shelf (cols 43-44, waist-deep water)
         # demonstrates the slow-down before the deep zone (cols 45-48).
         # A submerged one-way ledge (row 9, cols 47-48) guarantees a way out
         # even without bouncing off the fish.  No oxygen timer by design.
+        # Both ladders reach the reward platforms' surface row (col 33 ends
+        # at the row-4 platform edge, col 72 at the row-4 platform edge), so
+        # the gem/star route is walkable for every character.
+        # Extra checkpoints at cols 25 and 66 keep respawn distances even
+        # (0/25/48/66/92 across the 104-tile level).
         "map": _make_level(
             104, 9, [(18, 2), (43, 6), (69, 2), (89, 3)],
             [(6, 10, 8, "-"), (4, 26, 8, "-"), (6, 42, 16, "~"),
              (9, 47, 2, "-"), (4, 73, 9, "-"), (6, 94, 7, "~")],
             [
                 (2, 8, "P"), (7, 8, "n"), (10, 5, "o"), (12, 5, "b"),
-                (15, 8, "m"), (16, 8, "j"), (22, 8, "e"), (27, 3, "g"),
-                (30, 3, "0"), (32, 3, "z"),
-                (33, 8, "I"), (33, 7, "I"), (33, 6, "I"), (33, 5, "I"),
+                (15, 8, "m"), (16, 8, "j"), (22, 8, "e"), (25, 8, "F"),
+                (27, 3, "g"), (30, 3, "0"), (32, 3, "z"),
+                (33, 4, "I"), (33, 8, "I"), (33, 7, "I"), (33, 6, "I"),
+                (33, 5, "I"),
                 (36, 8, "^"), (37, 8, "T"),
                 (41, 8, "c"), (45, 8, "u"), (46, 9, "w"), (47, 10, "f"),
                 (48, 8, "F"), (51, 5, "o"), (54, 5, "r"),
                 (50, 8, "K"), (55, 8, "m"), (59, 8, "a"), (63, 8, "e"),
-                (72, 8, "I"), (72, 7, "I"), (72, 6, "I"),
+                (66, 8, "F"),
+                (72, 4, "I"), (72, 8, "I"), (72, 7, "I"), (72, 6, "I"),
                 (72, 5, "I"), (75, 3, "*"), (78, 3, "y"),
                 (83, 3, "q"), (87, 8, "k"), (92, 8, "F"), (93, 8, "o"),
                 (95, 8, "T"), (96, 5, "0"), (97, 8, "H"), (98, 8, "D"),
@@ -108,22 +122,28 @@ LEVELS = [
     {
         "name": "Lava Lake",
         "theme": "lava",
-        "time_limit": 175,
+        "time_limit": 65,
         # Second-half rhythm change: a flush spring (95,9) launches the player
         # over the final lava pit through a coin arc instead of adding more
         # pits; a frog guards the landing zone.
+        # Reward routes: pit jump -> spring (34,8) -> row-5 platform (gem+star)
+        # and pit jump -> spring (79,8) -> row-4 platform (gold/yellow/heart),
+        # both reachable without double jump.  A mid-level checkpoint (28,8)
+        # and one before the final gauntlet (72,8) keep respawn distances
+        # under ~28 tiles.
         "map": _make_level(
             112, 9, [(13, 3), (31, 3), (52, 3), (74, 3), (96, 3)],
-            [(6, 17, 7, "-"), (5, 37, 8, "~"), (6, 58, 8, "-"),
+            [(6, 17, 7, "-"), (5, 37, 8, "~"), (7, 58, 8, "-"),
              (4, 79, 9, "-"), (6, 101, 7, "~")],
             [
                 (2, 8, "P"), (8, 8, "a"), (10, 8, "T"), (12, 8, "j"),
                 (18, 5, "o"),
-                (21, 5, "r"), (26, 8, "s"), (30, 8, "j"),
+                (21, 5, "r"), (26, 8, "s"), (28, 8, "F"), (34, 8, "j"),
                 (38, 4, "b"), (41, 4, "*"), (45, 8, "T"), (46, 8, "q"),
                 (49, 8, "c"),
                 (57, 8, "F"), (60, 5, "O"), (63, 5, "g"), (68, 8, "h"),
-                (70, 8, "T"), (73, 8, "j"), (80, 3, "0"), (83, 3, "y"),
+                (70, 8, "T"), (72, 8, "F"), (79, 8, "j"), (80, 3, "0"),
+                (83, 3, "y"),
                 (86, 3, "H"),
                 (88, 8, "F"),
                 (91, 8, "z"), (94, 8, "K"), (95, 9, "j"),
@@ -139,7 +159,7 @@ LEVELS = [
     {
         "name": "Sky Temple",
         "theme": "sky",
-        "time_limit": 220,
+        "time_limit": 100,
         # Anti-bypass rework: the bottom floor is split into four recovery
         # islands separated by unjumpable voids, so falling no longer offers
         # a free ride to the exit.  Each island carries springs that launch

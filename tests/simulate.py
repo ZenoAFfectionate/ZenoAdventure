@@ -15,6 +15,7 @@ Typical usage::
 
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass, field
 
 import pygame
@@ -107,6 +108,22 @@ def default_ai(game: "Game", keys: ScriptedKeys):
     handle the guardian fight.  Mirrors a decent casual player."""
     tm = game.tilemap
     player = game.player
+    # If a spring arc carried the player past an open exit door, walk back
+    # into it instead of pressing against the level's right boundary forever.
+    if tm.door_pos:
+        dcol, drow = tm.door_pos
+        dx = dcol * TILE_SIZE
+        dy = drow * TILE_SIZE
+        can_enter = (
+            (not tm.locks or tm.locks_open)
+            and (tm.boss is None or tm.boss.defeated)
+        )
+        if (can_enter and player.rect.left >= dx + TILE_SIZE
+                and player.rect.bottom > dy and player.rect.y < dy + 2 * TILE_SIZE):
+            keys[pygame.K_LEFT] = True
+            keys[pygame.K_RIGHT] = False
+            keys.pop(pygame.K_SPACE, None)
+            return
     cy = int(player.feet_y // TILE_SIZE)
     if player.on_ground and not player.spring_bounce:
         # Jump earlier when faster (skill speed bonus)
@@ -142,6 +159,27 @@ def default_ai(game: "Game", keys: ScriptedKeys):
 
     apply_boss_ai(tm.boss, player, keys, tm, game.play_sound)
 
+    # Out of the guardian arena, back off while clearing a nearby enemy so
+    # the jump has time to rise above it (matters for fast hard-mode enemies).
+    if tm.boss is None or tm.boss.defeated:
+        for enemy in tm.enemies:
+            if not enemy.alive:
+                continue
+            dx = enemy.x - player.x
+            if (0 < dx < TILE_SIZE and player.rect.bottom > enemy.y
+                    and player.rect.y < enemy.y + enemy.size):
+                if player.on_ground:
+                    player.try_jump(tm, game.play_sound)
+                    keys[pygame.K_SPACE] = True
+                if player.rect.bottom > enemy.y + 6:
+                    behind_col = int((player.x - TILE_SIZE / 2) // TILE_SIZE)
+                    if tm.has_ground_below(
+                        behind_col, int(player.feet_y // TILE_SIZE), max_depth=2
+                    ):
+                        keys[pygame.K_RIGHT] = False
+                        keys[pygame.K_LEFT] = True
+                break
+
 
 # ---------------------------------------------------------------------------
 # Playthrough driver
@@ -153,13 +191,16 @@ def simulate_playthrough(
     character: str | None = None,
     max_frames: int = 8000,
     ai=default_ai,
+    seed: int = 0,
 ) -> PlayResult:
     """Play one level with the real game loop and scripted input.
 
     ``game`` must be an initialised ``Game``.  When ``level_index`` is
     given, the level is (re)started first; otherwise the current level is
-    played as-is.  Returns a rich ``PlayResult`` for assertions.
+    played as-is.  Returns a rich ``PlayResult`` for assertions.  ``seed``
+    makes enemy random phases reproducible across runs.
     """
+    random.seed(seed)
     if character is not None:
         game.character_color = character
     if level_index is not None:
@@ -220,6 +261,7 @@ def simulate_campaign(
     character: str = "beige",
     max_frames_per_level: int = 8000,
     ai=default_ai,
+    seed: int = 0,
 ) -> list[PlayResult]:
     """Play the whole campaign (levels 1..N) like a real session.
 
@@ -231,9 +273,10 @@ def simulate_campaign(
     game.total_time = 0.0
     results: list[PlayResult] = []
     for index in range(len(LEVELS)):
+        random.seed(seed)
         game.start_level(index)
         result = simulate_playthrough(
-            game, max_frames=max_frames_per_level, ai=ai
+            game, max_frames=max_frames_per_level, ai=ai, seed=seed
         )
         results.append(result)
         if not result.reached:

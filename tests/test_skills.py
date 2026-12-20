@@ -439,3 +439,104 @@ class TestNormalCharacter:
         result = p.try_skill(_FakeGame(), tm, [], particles, noop_sound)
         assert result is False
         assert p.skill_active is False
+
+
+# ---------------------------------------------------------------------------
+# Skill combat synergy (cooldown refund, dash chains, slow-mo stomps)
+# ---------------------------------------------------------------------------
+class TestSkillSynergy:
+
+    @staticmethod
+    def _game(tmp_path, color="green"):
+        from src.game import Game
+        g = Game(progress_path=str(tmp_path / "save.json"))
+        g.character_color = color
+        g.start_level(0)
+        return g
+
+    def test_enemy_defeat_refunds_skill_cooldown(self, tmp_path):
+        from src.entities import Enemy
+        g = self._game(tmp_path, "green")
+        g.player.skill_cooldown = 300
+        g._on_enemy_defeated(Enemy(5, 5, "e"), "stomp")
+        assert g.player.skill_cooldown == 240
+
+    def test_refund_to_ready_emits_cue(self, tmp_path):
+        from src.entities import Enemy
+        g = self._game(tmp_path, "green")
+        g.player.skill_cooldown = 30
+        g._on_enemy_defeated(Enemy(5, 5, "e"), "stomp")
+        assert g.player.skill_cooldown == 0
+        assert any(ft["text"] == "SKILL READY!" for ft in g.particles.float_texts)
+
+    def test_dash_chain_escalates_bonus(self, tmp_path):
+        from src.entities import Enemy
+        g = self._game(tmp_path, "green")
+        before = g.player.score
+        g._on_enemy_defeated(Enemy(5, 5, "e"), "dash")
+        first = g.player.score - before
+        assert first == 50, "First dash kill keeps base points"
+        g._on_enemy_defeated(Enemy(6, 5, "e"), "dash")
+        second = g.player.score - before - first
+        assert second == 75, "Second dash kill in one dash gets chain bonus"
+        g._on_enemy_defeated(Enemy(7, 5, "s"), "dash")
+        third = g.player.score - before - first - second
+        assert third == 150, "Armor break keeps base + chain bonus (100 + 50)"
+
+    def test_slow_mo_stomp_bonus_and_extension(self, tmp_path):
+        from src.entities import Enemy
+        g = self._game(tmp_path, "purple")
+        g.slow_mo_timer = 100
+        before = g.player.score
+        g._on_enemy_defeated(Enemy(5, 5, "e"), "stomp")
+        assert g.player.score - before == 45, "Slow-mo stomp gives 1.5x points"
+        assert g.slow_mo_timer == 130, "Slow-mo window extends by 30 frames"
+        assert any("TIME+" in ft["text"] for ft in g.particles.float_texts)
+
+    def test_pink_stomp_refreshes_double_jump(self, tmp_path, monkeypatch):
+        g = self._game(tmp_path, "pink")
+
+        class _NoKeys:
+            def __getitem__(self, k):
+                return False
+
+        monkeypatch.setattr(pygame.key, "get_pressed", lambda: _NoKeys())
+        enemy = next(e for e in g.tilemap.enemies if e.alive and e.stompable)
+        p = g.player
+        p.x = enemy.hitbox.centerx - p.w / 2
+        p.y = enemy.hitbox.top - p.h + 2
+        p._sync_rect()
+        p.vy = 6.0
+        p.on_ground = False
+        p.double_jumps_left = 0
+        g._update_playing()
+        assert not enemy.alive, "Player should stomp the enemy from above"
+        assert p.double_jumps_left == 1, "Stomping refreshes Pink's double jump"
+
+    def test_crystal_refreshes_double_jump(self, tmp_path, monkeypatch):
+        g = self._game(tmp_path, "pink")
+
+        class _NoKeys:
+            def __getitem__(self, k):
+                return False
+
+        monkeypatch.setattr(pygame.key, "get_pressed", lambda: _NoKeys())
+        item = next(c for c in g.tilemap.collectibles if c.kind == "c")
+        p = g.player
+        p.x = item.x
+        p.y = item.y - 40
+        p._sync_rect()
+        p.double_jumps_left = 0
+        p.skill_cooldown = 200
+        # Step until the nearby crystal is picked up (allowing a few frames of movement).
+        for _ in range(120):
+            if item.collected:
+                break
+            p.x = item.x
+            p.y = item.y - 40
+            p._sync_rect()
+            p.vy = 0
+            g._update_playing()
+        assert item.collected, "Crystal should be collected"
+        assert p.skill_cooldown == 0
+        assert p.double_jumps_left == 1

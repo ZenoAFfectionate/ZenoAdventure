@@ -21,6 +21,8 @@ _font_cache: dict[tuple[str, int], pygame.font.Font] = {}
 _music_cache: dict[str, pygame.mixer.Sound] = {}
 _music_channel: pygame.mixer.Channel | None = None
 _music_name: str | None = None
+_sfx_volume = 1.0
+_music_volume = 1.0
 
 # Sub-directory shortcuts
 _TILES = os.path.join(SPRITE_DIR, "Tiles", "Default")
@@ -100,10 +102,11 @@ def _scale(surf: pygame.Surface, factor: float) -> pygame.Surface:
 
 def get_tile_scaled(name: str, size: int = TILE_SIZE) -> pygame.Surface:
     key = f"tile_s:{name}:{size}"
-    if key not in _image_cache:
-        surf = get_tile(name)
-        _image_cache[key] = pygame.transform.smoothscale(surf, (size, size))
-    return _image_cache[key]
+    surf = _image_cache.get(key)
+    if surf is None:
+        surf = pygame.transform.smoothscale(get_tile(name), (size, size))
+        _image_cache[key] = surf
+    return surf
 
 
 # ---------------------------------------------------------------------------
@@ -221,14 +224,26 @@ def get_sound(name: str) -> pygame.mixer.Sound | None:
     """Load an .ogg sound file.  Returns None if mixer unavailable."""
     if not _has_mixer:
         return None
-    key = f"snd:{name}"
-    if key not in _sound_cache:
-        path = os.path.join(SOUND_DIR, f"{name}.ogg")
-        if os.path.exists(path):
-            _sound_cache[key] = pygame.mixer.Sound(path)
-        else:
-            return None
-    return _sound_cache[key]
+    sound = _sound_cache.get(name)
+    if sound is not None:
+        return sound
+    path = os.path.join(SOUND_DIR, f"{name}.ogg")
+    if os.path.exists(path):
+        sound = pygame.mixer.Sound(path)
+        sound.set_volume(_sfx_volume)
+        _sound_cache[name] = sound
+        return sound
+    return None
+
+
+def preload_sounds(names=("sfx_jump", "sfx_jump-high", "sfx_coin", "sfx_gem",
+                          "sfx_hurt", "sfx_bump", "sfx_throw", "sfx_magic",
+                          "sfx_disappear", "sfx_select")):
+    """Warm the sound cache so the first play does not stall a frame."""
+    if not _has_mixer:
+        return
+    for name in names:
+        get_sound(name)
 
 
 def _generated_victory_music() -> pygame.mixer.Sound | None:
@@ -265,6 +280,43 @@ def _generated_victory_music() -> pygame.mixer.Sound | None:
     return sound
 
 
+def set_sfx_volume(volume: float):
+    """Set SFX volume in [0, 1] and update cached sounds."""
+    global _sfx_volume
+    try:
+        _sfx_volume = max(0.0, min(1.0, float(volume)))
+    except (TypeError, ValueError):
+        _sfx_volume = 1.0
+    for sound in _sound_cache.values():
+        if sound is not None:
+            sound.set_volume(_sfx_volume)
+
+
+def get_sfx_volume() -> float:
+    return _sfx_volume
+
+
+def set_music_volume(volume: float):
+    """Set music volume in [0, 1] and apply it to the active music channel."""
+    global _music_volume
+    try:
+        _music_volume = max(0.0, min(1.0, float(volume)))
+    except (TypeError, ValueError):
+        _music_volume = 1.0
+    if not _has_mixer:
+        return
+    try:
+        pygame.mixer.music.set_volume(_music_volume)
+    except pygame.error:
+        pass
+    if _music_channel is not None:
+        _music_channel.set_volume(_music_volume)
+
+
+def get_music_volume() -> float:
+    return _music_volume
+
+
 def play_music(name: str, muted: bool = False):
     """Loop a named music cue. Missing files degrade to a safe no-op/fallback."""
     global _music_channel, _music_name
@@ -279,6 +331,7 @@ def play_music(name: str, muted: bool = False):
     if os.path.exists(path):
         try:
             pygame.mixer.music.load(path)
+            pygame.mixer.music.set_volume(_music_volume)
             pygame.mixer.music.play(-1)
             _music_name = name
             return
@@ -290,6 +343,7 @@ def play_music(name: str, muted: bool = False):
         return
     _music_channel = pygame.mixer.find_channel(force=True)
     if _music_channel:
+        _music_channel.set_volume(_music_volume)
         _music_channel.play(sound, loops=-1)
         _music_name = name
 
@@ -320,27 +374,30 @@ def get_font(size: int, bold: bool = False) -> pygame.font.Font:
 # ---------------------------------------------------------------------------
 # Terrain tile helper
 # ---------------------------------------------------------------------------
+_TERRAIN_BLOCK_NAMES = {
+    "grass": "terrain_grass_block",
+    "dirt": "terrain_dirt_block",
+    "stone": "bricks_grey",
+    "sand": "terrain_sand_block",
+    "purple": "terrain_purple_block",
+    "snow": "terrain_snow_block",
+}
+
+_TERRAIN_TOP_NAMES = {
+    "grass": "terrain_grass_block_top",
+    "dirt": "terrain_dirt_block_top",
+    "stone": "brick_grey",
+    "sand": "terrain_sand_block_top",
+    "purple": "terrain_purple_block_top",
+    "snow": "terrain_snow_block_top",
+}
+
+
 def terrain_block_name(theme: str) -> str:
     """Return the base terrain block tile name for a given theme."""
-    mapping = {
-        "grass": "terrain_grass_block",
-        "dirt": "terrain_dirt_block",
-        "stone": "bricks_grey",
-        "sand": "terrain_sand_block",
-        "purple": "terrain_purple_block",
-        "snow": "terrain_snow_block",
-    }
-    return mapping.get(theme, "terrain_grass_block")
+    return _TERRAIN_BLOCK_NAMES.get(theme, "terrain_grass_block")
 
 
 def terrain_top_name(theme: str) -> str:
     """Return the terrain top tile name for a given theme."""
-    mapping = {
-        "grass": "terrain_grass_block_top",
-        "dirt": "terrain_dirt_block_top",
-        "stone": "brick_grey",
-        "sand": "terrain_sand_block_top",
-        "purple": "terrain_purple_block_top",
-        "snow": "terrain_snow_block_top",
-    }
-    return mapping.get(theme, "terrain_grass_block_top")
+    return _TERRAIN_TOP_NAMES.get(theme, "terrain_grass_block_top")
